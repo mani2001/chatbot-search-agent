@@ -12,12 +12,19 @@ PageStatus = Literal["new", "changed", "unchanged", "error"]
 _ANSI_ESCAPE_RE = re.compile(
     r"\x1b(?:\][^\x07\x1b]*(?:\x07|\x1b\\)|\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])"
 )
+_BIDI_CONTROL_CHARS = frozenset(
+    "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
 
 
 def _sanitize_terminal_text(text: str) -> str:
-    """Strip ANSI escape sequences and control characters before terminal output."""
+    """Strip ANSI escape sequences, control chars, and bidi overrides before terminal output."""
     cleaned = _ANSI_ESCAPE_RE.sub("", text)
-    return "".join(ch for ch in cleaned if unicodedata.category(ch) != "Cc")
+    return "".join(
+        ch
+        for ch in cleaned
+        if unicodedata.category(ch) != "Cc" and ch not in _BIDI_CONTROL_CHARS
+    )
 
 
 @dataclass
