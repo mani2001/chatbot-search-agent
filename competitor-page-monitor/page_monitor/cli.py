@@ -115,6 +115,15 @@ def run_monitor(
     return diffs, report
 
 
+def _print_report(report: str) -> None:
+    try:
+        print(report)
+    except UnicodeEncodeError:
+        encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+        safe = report.encode(encoding, errors="replace").decode(encoding, errors="replace")
+        print(safe)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -134,7 +143,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         timeout=args.timeout,
         dry_run=args.dry_run,
     )
-    print(report)
+    _print_report(report)
 
     has_errors = any(item.status == "error" for item in diffs)
     return 1 if has_errors else 0

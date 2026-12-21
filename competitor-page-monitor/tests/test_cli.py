@@ -153,6 +153,27 @@ class TestCLI(unittest.TestCase):
             self.assertIn(ok_url, saved.pages)
             self.assertEqual(saved.pages[ok_url].title, "Stable")
 
+    def test_non_utf8_stdout_does_not_crash_on_unicode_page(self) -> None:
+        pages = {
+            "/unicode": (
+                200,
+                "<html><head><title>Acme™ — Pro €99</title></head>"
+                "<body><h1>Fast 🚀</h1></body></html>",
+            ),
+        }
+        with _MutablePagesServer(pages) as server, tempfile.TemporaryDirectory() as tmpdir:
+            state_path = Path(tmpdir) / "snapshots.json"
+            url = f"{server.base_url}/unicode"
+            buf = io.BytesIO()
+            ascii_stdout = io.TextIOWrapper(buf, encoding="ascii")
+            with redirect_stdout(ascii_stdout):
+                code = main([url, "--state", str(state_path)])
+            ascii_stdout.flush()
+            self.assertEqual(code, 0)
+            output = buf.getvalue().decode("ascii")
+            self.assertIn("[NEW]", output)
+            self.assertIn("Acme?", output)
+
 
 if __name__ == "__main__":
     unittest.main()
