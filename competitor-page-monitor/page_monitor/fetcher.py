@@ -1,4 +1,5 @@
 from http.client import HTTPException
+import re
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -6,6 +7,18 @@ from urllib.request import Request, urlopen
 DEFAULT_TIMEOUT = 15.0
 DEFAULT_MAX_BYTES = 5 * 1024 * 1024  # 5 MiB
 DEFAULT_USER_AGENT = "competitor-page-monitor/0.1 (+https://github.com/local/competitor-page-monitor)"
+
+_META_CHARSET_RE = re.compile(
+    rb"<meta[^>]+charset=[\"']?\s*([A-Za-z0-9._-]+)",
+    re.IGNORECASE,
+)
+
+
+def _detect_html_charset(raw: bytes) -> str | None:
+    match = _META_CHARSET_RE.search(raw[:4096])
+    if match:
+        return match.group(1).decode("ascii", errors="ignore") or None
+    return None
 
 
 class FetchError(Exception):
@@ -37,7 +50,11 @@ def fetch_html(
                 raise FetchError(
                     f"Response exceeded maximum size of {max_bytes} bytes"
                 )
-            charset = response.headers.get_content_charset() or "utf-8"
+            charset = (
+                response.headers.get_content_charset()
+                or _detect_html_charset(raw)
+                or "utf-8"
+            )
             try:
                 return raw.decode(charset, errors="replace")
             except LookupError:

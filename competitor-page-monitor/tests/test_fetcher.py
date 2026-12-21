@@ -47,6 +47,17 @@ class TestFetcher(unittest.TestCase):
             with self.assertRaises(FetchError):
                 fetch_html(bad_url)
 
+    def test_uses_html_meta_charset_when_header_omits_it(self) -> None:
+        body = (
+            '<html><head><meta charset="iso-8859-1">'
+            "<title>Café Pro</title></head><body><h1>Über</h1></body></html>"
+        ).encode("iso-8859-1")
+        fake = _FakeResponse(body, content_type="text/html")
+        with patch("page_monitor.fetcher.urlopen", return_value=fake):
+            html = fetch_html("https://example.com")
+        self.assertIn("Café Pro", html)
+        self.assertIn("Über", html)
+
 
 if __name__ == "__main__":
     unittest.main()
