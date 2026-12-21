@@ -101,6 +101,18 @@ class TestDiff(unittest.TestCase):
         self.assertIn("+ NewTitle", summary)
         self.assertIn("+ [h1] CleanHeading", summary)
 
+    def test_format_summary_preserves_unicode_joiners(self) -> None:
+        diffs = [
+            PageDiff(
+                url="https://a.example",
+                status="new",
+                new_title="Team \U0001f469\u200d\U0001f4bb",
+                heading_count=0,
+            )
+        ]
+        summary = format_summary(diffs)
+        self.assertIn("Team \U0001f469\u200d\U0001f4bb", summary)
+
 
 if __name__ == "__main__":
     unittest.main()

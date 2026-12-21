@@ -17,9 +17,7 @@ _ANSI_ESCAPE_RE = re.compile(
 def _sanitize_terminal_text(text: str) -> str:
     """Strip ANSI escape sequences and control characters before terminal output."""
     cleaned = _ANSI_ESCAPE_RE.sub("", text)
-    return "".join(
-        ch for ch in cleaned if not unicodedata.category(ch).startswith("C")
-    )
+    return "".join(ch for ch in cleaned if unicodedata.category(ch) != "Cc")
 
 
 @dataclass
