@@ -81,6 +81,26 @@ class TestDiff(unittest.TestCase):
             summary,
         )
 
+    def test_format_summary_strips_terminal_control_sequences(self) -> None:
+        diffs = [
+            PageDiff(
+                url="https://a.example",
+                status="changed",
+                old_title="Old\x1b[2JTitle",
+                new_title="New\r\x1b[31mTitle\x1b[0m",
+                heading_changes=[
+                    HeadingChange("added", Heading("h1", "Clean\x07\x1b]0;pwned\x07Heading")),
+                ],
+            )
+        ]
+        summary = format_summary(diffs)
+        self.assertNotIn("\x1b", summary)
+        self.assertNotIn("\x07", summary)
+        self.assertNotIn("\r", summary)
+        self.assertIn("- OldTitle", summary)
+        self.assertIn("+ NewTitle", summary)
+        self.assertIn("+ [h1] CleanHeading", summary)
+
 
 if __name__ == "__main__":
     unittest.main()

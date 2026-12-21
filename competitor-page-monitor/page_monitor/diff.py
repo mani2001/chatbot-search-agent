@@ -1,11 +1,25 @@
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+import re
 from typing import Literal
+import unicodedata
 
 from page_monitor.parser import Heading
 from page_monitor.storage import PageSnapshot
 
 PageStatus = Literal["new", "changed", "unchanged", "error"]
+
+_ANSI_ESCAPE_RE = re.compile(
+    r"\x1b(?:\][^\x07\x1b]*(?:\x07|\x1b\\)|\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])"
+)
+
+
+def _sanitize_terminal_text(text: str) -> str:
+    """Strip ANSI escape sequences and control characters before terminal output."""
+    cleaned = _ANSI_ESCAPE_RE.sub("", text)
+    return "".join(
+        ch for ch in cleaned if not unicodedata.category(ch).startswith("C")
+    )
 
 
 @dataclass
@@ -97,27 +111,30 @@ def format_summary(diffs: list[PageDiff], previous_run: str | None = None) -> st
     for item in diffs:
         counts[item.status] += 1
         label = item.status.upper()
-        lines.append(f"[{label}] {item.url}")
+        lines.append(f"[{label}] {_sanitize_terminal_text(item.url)}")
 
         if item.status == "new":
-            title_display = item.new_title or "(no title)"
+            title_display = _sanitize_terminal_text(item.new_title or "") or "(no title)"
             lines.append(f"  Title: {title_display}")
             lines.append(f"  Headings recorded: {item.heading_count}")
         elif item.status == "unchanged":
             lines.append("  No changes detected.")
         elif item.status == "error":
-            lines.append(f"  Error: {item.error}")
+            lines.append(f"  Error: {_sanitize_terminal_text(item.error or '')}")
         elif item.status == "changed":
             if item.title_changed:
+                old_t = _sanitize_terminal_text(item.old_title or "") or "(no title)"
+                new_t = _sanitize_terminal_text(item.new_title or "") or "(no title)"
                 lines.append("  Title:")
-                lines.append(f"    - {item.old_title or '(no title)'}")
-                lines.append(f"    + {item.new_title or '(no title)'}")
+                lines.append(f"    - {old_t}")
+                lines.append(f"    + {new_t}")
             if item.heading_changes:
                 lines.append("  Headings:")
                 for change in item.heading_changes:
                     prefix = "+" if change.kind == "added" else "-"
+                    heading_text = _sanitize_terminal_text(change.heading.text)
                     lines.append(
-                        f"    {prefix} [{change.heading.level}] {change.heading.text}"
+                        f"    {prefix} [{change.heading.level}] {heading_text}"
                     )
         lines.append("")
 
