@@ -1,4 +1,6 @@
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 DEFAULT_TIMEOUT = 15.0
@@ -17,14 +19,18 @@ def fetch_html(
     max_bytes: int = DEFAULT_MAX_BYTES,
 ) -> str:
     """Fetch a URL and return its decoded HTML body."""
-    request = Request(
-        url,
-        headers={
-            "User-Agent": user_agent,
-            "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
-        },
-    )
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise FetchError(f"Invalid URL (must be http or https): {url}")
+
     try:
+        request = Request(
+            url,
+            headers={
+                "User-Agent": user_agent,
+                "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
+            },
+        )
         with urlopen(request, timeout=timeout) as response:
             raw = response.read(max_bytes + 1)
             if len(raw) > max_bytes:
@@ -40,5 +46,9 @@ def fetch_html(
         raise FetchError(f"HTTP {exc.code}: {exc.reason}") from exc
     except URLError as exc:
         raise FetchError(f"Connection error: {exc.reason}") from exc
+    except HTTPException as exc:
+        raise FetchError(f"HTTP protocol error: {exc}") from exc
+    except ValueError as exc:
+        raise FetchError(f"Invalid URL: {exc}") from exc
     except (TimeoutError, OSError) as exc:
         raise FetchError(f"Network error: {exc}") from exc
